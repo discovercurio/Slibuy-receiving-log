@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Auction Scan">
+<title>Auction ID Scanner</title>
+<style>
+  :root{
+    --bg:#0f1115; --panel:#171a21; --panel2:#1e222b; --line:#2a2f3a;
+    --text:#e8eaef; --muted:#8b93a3; --accent:#22c55e; --accent-ink:#04210f;
+    --warn:#f59e0b; --danger:#ef4444; --radius:14px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+  body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .wrap{max-width:560px;margin:0 auto;padding:12px 12px 40px}
+  header{display:flex;align-items:center;justify-content:space-between;padding:4px 2px 10px}
+  header h1{font-size:17px;margin:0;font-weight:650;letter-spacing:.2px}
+  header .count{font-size:12px;color:var(--muted)}
+  button,.btn{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:10px 14px;cursor:pointer;text-decoration:none;display:inline-flex;
+    align-items:center;justify-content:center;gap:6px;-webkit-tap-highlight-color:transparent;user-select:none}
+  button:active,.btn:active{transform:scale(.98)}
+  button:disabled{opacity:.45}
+  .primary{background:var(--accent);color:var(--accent-ink);border-color:transparent;font-weight:700}
+  .danger{color:var(--danger)}
+  .block{width:100%}
+  .big{padding:15px 16px;font-size:17px}
+
+  /* Camera */
+  .viewer{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:var(--radius);overflow:hidden;
+    border:1px solid var(--line)}
+  .viewer video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .guide{position:absolute;left:8%;right:8%;top:30%;height:40%;border:2px solid rgba(255,255,255,.85);
+    border-radius:10px;box-shadow:0 0 0 9999px rgba(0,0,0,.35);pointer-events:none;display:none}
+  .guide::after{content:"";position:absolute;left:4%;right:4%;top:50%;height:2px;background:var(--danger);
+    opacity:.85;animation:scanline 1.6s ease-in-out infinite}
+  @keyframes scanline{0%,100%{transform:translateY(-28px)}50%{transform:translateY(28px)}}
+  .viewer.live .guide{display:block}
+  .viewer.hit .guide{border-color:var(--accent);box-shadow:0 0 0 9999px rgba(0,0,0,.35),0 0 0 4px rgba(34,197,94,.45) inset}
+  .idle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:8px;color:var(--muted);text-align:center;padding:16px;cursor:pointer}
+  .idle .icon{width:62px;height:62px;border-radius:50%;background:var(--accent);display:grid;place-items:center}
+  .idle .icon svg{width:30px;height:30px}
+  .idle strong{color:var(--text);font-size:16px}
+  .viewer.live .idle{display:none}
+  .toast{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);background:rgba(0,0,0,.75);
+    color:#fff;font-size:13px;padding:6px 10px;border-radius:8px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+
+  .controls{display:flex;gap:8px;margin-top:10px;align-items:center}
+  .controls .grow{flex:1}
+  .camsel{width:100%;margin-top:8px;font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);
+    border-radius:10px;padding:10px}
+  .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+  .help{display:none;background:#241d0e;border:1px solid #5c4513;border-radius:var(--radius);padding:14px;margin-top:10px}
+  .help.show{display:block}
+  .help h3{margin:0 0 6px;font-size:16px;color:#fbbf24}
+  .help p,.help li{font-size:14px;margin:4px 0}
+  .help ol{margin:6px 0 4px;padding-left:20px}
+  .help .row{margin-top:12px}
+  .help .diag{font-family:var(--mono);font-size:11px;color:var(--muted);margin-top:10px;word-break:break-all}
+  .zoomrow{display:none;align-items:center;gap:10px;margin-top:8px;color:var(--muted);font-size:13px}
+  .zoomrow input{flex:1;accent-color:var(--accent)}
+
+  .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px;margin-top:10px}
+  .seg button{flex:1;border:0;background:transparent;padding:8px 6px;font-size:14px;color:var(--muted);border-radius:8px}
+  .seg button.on{background:var(--panel2);color:var(--text);font-weight:600}
+  .hint{font-size:12px;color:var(--muted);margin:6px 2px 0}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px;margin-top:12px}
+  .card h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;font-weight:600}
+  .result-id{font-family:var(--mono);font-size:32px;font-weight:700;letter-spacing:1px;word-break:break-all}
+  .result-meta{font-size:12px;color:var(--muted);margin:2px 0 12px}
+  .result-meta .dup{color:var(--warn)}
+  .row{display:flex;gap:8px}
+  .row input{flex:1;min-width:0;font:inherit;font-family:var(--mono);font-size:17px;color:var(--text);
+    background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .row input:focus{outline:2px solid var(--accent);outline-offset:-1px}
+  .notice{display:none;margin-top:10px;font-size:13px;color:var(--warn)}
+  .notice.show{display:block}
+
+  .histhead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+  .histhead h2{margin:0}
+  .histhead .actions{display:flex;gap:6px}
+  .histhead .actions button{padding:7px 10px;font-size:13px}
+  .filter{margin-bottom:8px}
+  ul.hist{list-style:none;margin:0;padding:0}
+  ul.hist li{display:flex;align-items:center;gap:10px;padding:9px 2px;border-top:1px solid var(--line)}
+  ul.hist li:first-child{border-top:0}
+  ul.hist a.id{font-family:var(--mono);font-size:17px;font-weight:600;color:var(--text);text-decoration:none;flex:1;min-width:0;word-break:break-all}
+  ul.hist a.id::after{content:" ↗";color:var(--muted);font-weight:400;font-size:13px}
+  ul.hist .when{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap}
+  ul.hist .src{display:block;font-size:11px}
+  ul.hist .del{padding:4px 9px;background:transparent;border-color:transparent;color:var(--muted);font-size:18px;line-height:1}
+  .empty{color:var(--muted);font-size:14px;padding:6px 2px}
+  .more{margin-top:8px}
+  .foot{font-size:12px;color:var(--muted);margin-top:14px;text-align:center}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Auction ID Scanner</h1>
+    <span class="count" id="countTop">0 scans</span>
+  </header>
+
+  <div class="viewer" id="viewer">
+    <video id="video" playsinline muted autoplay></video>
+    <div class="guide"></div>
+    <div class="idle" id="idle">
+      <div class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="#04210f" stroke-width="2.2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 8v8M10 8v8M13 8v8M16.5 8v8"/></svg></div>
+      <strong id="idleTitle">Tap to scan</strong>
+      <span id="idleSub">Code 128 barcode → SLIBuy search</span>
+    </div>
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <div class="controls">
+    <button class="primary big grow" id="scanBtn">Scan</button>
+    <label class="btn big" for="photoInput" title="Take a photo of the barcode">📷 Photo</label>
+    <button class="big" id="torchBtn" title="Flashlight" style="display:none">🔦</button>
+  </div>
+  <input type="file" id="photoInput" class="vh" accept="image/*" capture="environment" tabindex="-1">
+  <select id="camSel" class="camsel" style="display:none" aria-label="Camera"></select>
+  <div class="zoomrow" id="zoomRow"><span>Zoom</span><input type="range" id="zoom"><span id="zoomVal">1×</span></div>
+
+  <div class="help" id="camHelp" role="alert">
+    <h3 id="helpTitle"></h3>
+    <div id="helpBody"></div>
+    <div class="row">
+      <label class="btn primary" for="photoInput" style="flex:1">📷 Take a photo instead</label>
+      <button id="helpRetry">Try again</button>
+    </div>
+    <div class="diag" id="helpDiag"></div>
+  </div>
+
+  <div class="seg" role="tablist" aria-label="Mode">
+    <button id="modeOpen" class="on">Scan &amp; open tab</button>
+    <button id="modeBatch">Batch (log only)</button>
+  </div>
+  <p class="hint" id="modeHint">Each scan is logged and the search opens in a new tab.</p>
+
+  <section class="card" id="resultCard" style="display:none">
+    <h2>Last scan</h2>
+    <div class="result-id" id="resultId"></div>
+    <div class="result-meta" id="resultMeta"></div>
+    <div class="row">
+      <a class="btn primary big" id="openBtn" target="_blank" rel="noopener" style="flex:1">Open search ↗</a>
+      <button id="copyBtn" title="Copy ID">Copy</button>
+    </div>
+    <div class="notice" id="popupNotice">Your browser blocked the automatic tab. Tap <b>Open search</b>, or allow pop-ups for this site so it opens on its own next time.</div>
+  </section>
+
+  <section class="card">
+    <h2>Type an Auction ID</h2>
+    <form class="row" id="manualForm" autocomplete="off">
+      <input id="manualInput" inputmode="numeric" enterkeyhint="search" placeholder="e.g. 6059945" aria-label="Auction ID">
+      <button class="primary" type="submit">Search</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <div class="histhead">
+      <h2 id="histTitle">History</h2>
+      <div class="actions">
+        <button id="exportBtn">Export CSV</button>
+        <button id="clearBtn" class="danger">Clear</button>
+      </div>
+    </div>
+    <div class="row filter"><input id="filter" inputmode="numeric" placeholder="Filter by ID" aria-label="Filter history"></div>
+    <ul class="hist" id="hist"></ul>
+    <div class="empty" id="empty">No scans yet.</div>
+    <button class="block more" id="moreBtn" style="display:none">Show more</button>
+  </section>
+
+  <p class="foot">History is saved in this browser only. Export to keep a copy.</p>
+</div>
+
+<script type="module">
+/* ===== Config ===== */
+const SEARCH_URL = id => `https://www.slibuy.com/search?searchbar=${encodeURIComponent(id)}`;
+const FORMATS = ['code_128'];
+const STORE_KEY = 'auctionScanHistory.v1';
+const PREFS_KEY = 'auctionScanPrefs.v1';
+const POLYFILL = 'https://cdn.jsdelivr.net/npm/barcode-detector@3.2.5/dist/es/ponyfill.js';
+const PAGE_SIZE = 200;
+const BATCH_REPEAT_MS = 4000; // ignore the same ID re-read within this window in batch mode
+
+/* ===== DOM ===== */
+const $ = id => document.getElementById(id);
+const video = $('video'), viewer = $('viewer');
+const ui = {
+  scanBtn: $('scanBtn'), torchBtn: $('torchBtn'), camSel: $('camSel'), photoInput: $('photoInput'),
+  camHelp: $('camHelp'), helpTitle: $('helpTitle'), helpBody: $('helpBody'), helpDiag: $('helpDiag'), helpRetry: $('helpRetry'),
+  zoomRow: $('zoomRow'), zoom: $('zoom'), zoomVal: $('zoomVal'),
+  idleTitle: $('idleTitle'), idleSub: $('idleSub'), toast: $('toast'),
+  modeOpen: $('modeOpen'), modeBatch: $('modeBatch'), modeHint: $('modeHint'),
+  resultCard: $('resultCard'), resultId: $('resultId'), resultMeta: $('resultMeta'),
+  openBtn: $('openBtn'), copyBtn: $('copyBtn'), popupNotice: $('popupNotice'),
+  manualForm: $('manualForm'), manualInput: $('manualInput'),
+  hist: $('hist'), empty: $('empty'), moreBtn: $('moreBtn'), filter: $('filter'),
+  histTitle: $('histTitle'), countTop: $('countTop'), exportBtn: $('exportBtn'), clearBtn: $('clearBtn'),
+};
+
+/* ===== Storage ===== */
+function loadJSON(key, fallback){ try{ const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; }catch{ return fallback; } }
+let history = loadJSON(STORE_KEY, []);          // [{id, ts, src}] oldest → newest
+let prefs = Object.assign({ mode:'open', deviceId:'' }, loadJSON(PREFS_KEY, {}));
+const savePrefs = () => { try{ localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); }catch{} };
+function saveHistory(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(history)); return true; }
+  catch(e){ alert('Browser storage is full. Export your history to CSV, then clear it to keep scanning.'); return false; }
+}
+navigator.storage?.persist?.().catch(()=>{});
+window.addEventListener('storage', e => { if (e.key === STORE_KEY){ history = loadJSON(STORE_KEY, []); renderHistory(true); } });
+
+/* ===== Helpers ===== */
+const pad = n => String(n).padStart(2,'0');
+const localStamp = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+const shortWhen = ts => { const d = new Date(ts), now = new Date();
+  const t = d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  return d.toDateString() === now.toDateString() ? t : `${d.toLocaleDateString([], {month:'short', day:'numeric'})} ${t}`; };
+const cleanId = raw => String(raw).replace(/[\x00-\x1F\x7F]/g,'').trim();
+const SRC_VERB = { scan:'Scanned', photo:'From photo', manual:'Entered' };
+const SRC_LABEL = { scan:'scanned', photo:'photo', manual:'typed' };
+let toastTimer;
+function toast(msg){ ui.toast.textContent = msg; ui.toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(()=>ui.toast.classList.remove('show'), 1600); }
+let audioCtx;
+function beep(){
+  try{
+    if (!audioCtx) return;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = 'square'; o.frequency.value = 1760; g.gain.value = 0.06;
+    o.connect(g).connect(audioCtx.destination); o.start(); o.stop(audioCtx.currentTime + 0.09);
+  }catch{}
+  navigator.vibrate?.(70);
+}
+
+/* ===== Logging + opening ===== */
+function logSearch(id, src){
+  const prior = history.reduce((n, h) => n + (h.id === id), 0);
+  const entry = { id, ts: Date.now(), src };
+  history.push(entry);
+  saveHistory();
+  renderHistory(true);
+  showResult(entry, prior);
+  return entry;
+}
+function showResult(entry, prior){
+  ui.resultCard.style.display = '';
+  ui.resultId.textContent = entry.id;
+  ui.openBtn.href = SEARCH_URL(entry.id);
+  ui.resultMeta.innerHTML = `${SRC_VERB[entry.src] || 'Entered'} ${new Date(entry.ts).toLocaleString()}` +
+    (prior ? ` · <span class="dup">seen ${prior}× before</span>` : '');
+  ui.popupNotice.classList.remove('show');
+}
+function openSearch(id){
+  const w = window.open(SEARCH_URL(id), '_blank');
+  if (w) { try{ w.opener = null; }catch{} return true; }
+  ui.popupNotice.classList.add('show');
+  ui.resultCard.scrollIntoView({behavior:'smooth', block:'nearest'});
+  return false;
+}
+
+/* ===== Detector (native first, WASM fallback for iOS/desktop) ===== */
+let detectorPromise;
+function getDetector(){
+  if (detectorPromise) return detectorPromise;
+  detectorPromise = (async () => {
+    if ('BarcodeDetector' in window){
+      try{
+        const fmts = await window.BarcodeDetector.getSupportedFormats();
+        if (FORMATS.every(f => fmts.includes(f))) return new window.BarcodeDetector({ formats: FORMATS });
+      }catch{}
+    }
+    const mod = await import(POLYFILL);
+    return new mod.BarcodeDetector({ formats: FORMATS });
+  })();
+  detectorPromise.catch(() => { detectorPromise = null; });
+  return detectorPromise;
+}
+getDetector().catch(()=>{}); // warm up early so the first scan is fast
+
+/* ===== Camera ===== */
+let stream = null, track = null, scanning = false, loopTimer = null, busy = false;
+let lastHit = { id:null, t:0 };
+const crop = document.createElement('canvas');
+const cropCtx = crop.getContext('2d', { willReadFrequently: true });
+
+/* ===== Camera permission diagnostics ===== */
+function envInfo(){
+  const ua = navigator.userAgent;
+  const iOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/.test(ua);
+  let framed = false; try{ framed = window.self !== window.top; }catch{ framed = true; }
+  let policyBlocked = false;
+  try{ const fp = document.permissionsPolicy || document.featurePolicy; if (fp?.allowsFeature) policyBlocked = !fp.allowsFeature('camera'); }catch{}
+  const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const webview = !standalone && ((iOS && !/Safari\//.test(ua)) || /; wv\)/.test(ua) || /FBAN|FBAV|Instagram|Line\/|Snapchat|GSA\//.test(ua));
+  let browser = 'your browser';
+  if (iOS) browser = /CriOS/.test(ua) ? 'Chrome' : /FxiOS/.test(ua) ? 'Firefox' : /EdgiOS/.test(ua) ? 'Edge' : 'Safari';
+  else if (android) browser = /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox/.test(ua) ? 'Firefox' : /EdgA/.test(ua) ? 'Edge' : 'Chrome';
+  const noApi = !navigator.mediaDevices?.getUserMedia;
+  return { iOS, android, framed, policyBlocked, webview, standalone, browser, noApi };
+}
+async function cameraPermState(){ try{ return (await navigator.permissions.query({ name:'camera' })).state; }catch{ return 'unknown'; } }
+function permSteps(env){
+  if (env.iOS && env.browser === 'Safari') return `<ol>
+    <li>Tap the page-settings button in the address bar (<b>aA</b> or <b>⋯</b>) → <b>Website Settings</b> → <b>Camera</b> → <b>Allow</b>.</li>
+    <li>Still blocked? iPhone <b>Settings → Apps → Safari → Camera</b> → <b>Ask</b> or <b>Allow</b>.</li>
+    <li>Reload this page and tap <b>Scan</b>.</li></ol>`;
+  if (env.iOS) return `<ol>
+    <li>Open iPhone <b>Settings → Apps → ${env.browser}</b> and turn <b>Camera</b> on (older iOS: Settings → ${env.browser}).</li>
+    <li>Come back, reload this page, tap <b>Scan</b>, and choose <b>Allow</b>.</li></ol>`;
+  if (env.android) return `<ol>
+    <li>Tap the icon to the left of the web address → <b>Permissions</b> (or <b>Site settings</b>) → <b>Camera</b> → <b>Allow</b>.</li>
+    <li>If ${env.browser} itself has no camera access: Android <b>Settings → Apps → ${env.browser} → Permissions → Camera → Allow</b>.</li>
+    <li>Reload this page and tap <b>Scan</b>.</li></ol>`;
+  return `<ol><li>Click the icon at the left of the address bar and allow <b>Camera</b>.</li>
+    <li>Make sure your system privacy settings let the browser use the camera, then reload.</li></ol>`;
+}
+async function showCamHelp(err){
+  const env = envInfo(), perm = await cameraPermState(), name = err?.name || '';
+  let title, body;
+  if (!window.isSecureContext){
+    title = 'Camera needs an https page';
+    body = `<p>This copy was opened as <b>${escapeHtml(location.protocol)}</b>. Open it from your <b>https://…github.io</b> address instead of a downloaded file.</p>`;
+  } else if (env.framed || env.policyBlocked || env.webview || env.noApi){
+    title = 'This view can’t use the camera';
+    body = `<p>The page is open inside another app or a preview (a chat app, email, Files, Drive…). Those block the camera without ever asking.</p>
+      <ol><li>Open your <b>github.io</b> link directly in ${env.iOS ? 'Safari or Chrome' : 'Chrome'}.</li><li>Tap <b>Scan</b> and choose <b>Allow</b>.</li></ol>`;
+  } else if (name === 'NotReadableError' || name === 'AbortError'){
+    title = 'Camera is busy';
+    body = '<p>Another app or tab is using the camera. Close it, then tap <b>Try again</b>.</p>';
+  } else if (name === 'NotFoundError' || name === 'OverconstrainedError'){
+    title = 'No usable camera found';
+    body = '<p>Use <b>Take a photo</b> or type the ID below.</p>';
+  } else {
+    title = `Camera access is blocked in ${env.browser}`;
+    body = `<p>The browser is denying camera access without asking. That means it was blocked earlier for this site, or ${env.browser} itself isn’t allowed to use the camera.</p>` + permSteps(env);
+  }
+  ui.helpTitle.textContent = title;
+  ui.helpBody.innerHTML = body;
+  ui.helpDiag.textContent = [name || 'pre-check', `permission: ${perm}`,
+    `${env.iOS ? 'iOS' : env.android ? 'Android' : 'desktop'} ${env.browser}${env.webview ? ' (in-app view)' : ''}${env.standalone ? ' (home screen)' : ''}`,
+    env.framed ? 'embedded' : '', env.policyBlocked ? 'camera disallowed by host' : '', env.noApi ? 'no camera API' : '',
+    location.protocol + '//' + location.host].filter(Boolean).join(' · ');
+  ui.camHelp.classList.add('show');
+}
+function hideCamHelp(){ ui.camHelp.classList.remove('show'); }
+
+async function startScan(){
+  if (scanning) return;
+  const env = envInfo();
+  if (!window.isSecureContext || env.noApi || env.framed || env.policyBlocked){
+    setIdle('Camera unavailable here', 'See the note below, or use 📷 Photo.');
+    showCamHelp(null); return;
+  }
+  try{ audioCtx ??= new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume?.(); }catch{}
+  ui.popupNotice.classList.remove('show');
+  ui.scanBtn.disabled = true; ui.scanBtn.textContent = 'Starting…';
+  try{
+    const video_c = { width:{ideal:1920}, height:{ideal:1080} };
+    if (prefs.deviceId) video_c.deviceId = { exact: prefs.deviceId }; else video_c.facingMode = { ideal:'environment' };
+    try{ stream = await navigator.mediaDevices.getUserMedia({ video: video_c, audio:false }); }
+    catch(e){
+      if (prefs.deviceId && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')){
+        prefs.deviceId = ''; savePrefs();
+        stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080} }, audio:false });
+      } else throw e;
+    }
+    track = stream.getVideoTracks()[0];
+    video.srcObject = stream;
+    await video.play().catch(()=>{});
+    try{ await track.applyConstraints({ advanced:[{ focusMode:'continuous' }] }); }catch{}
+    setupTrackControls();
+    listCameras();
+    scanning = true;
+    hideCamHelp();
+    viewer.classList.add('live');
+    ui.scanBtn.disabled = false; ui.scanBtn.textContent = 'Stop'; ui.scanBtn.classList.remove('primary');
+    const det = await getDetector();
+    loop(det);
+  }catch(e){
+    stopScan();
+    setIdle(e?.name === 'NotAllowedError' ? 'Camera blocked' : 'Couldn’t start camera', 'See the steps below, or use 📷 Photo.');
+    await showCamHelp(e);
+    ui.camHelp.scrollIntoView({ behavior:'smooth', block:'nearest' });
+  }
+}
+
+/* ===== Photo fallback (works without live camera permission) ===== */
+async function loadImage(file){
+  try{ return await createImageBitmap(file); }
+  catch{
+    const url = URL.createObjectURL(file);
+    const im = new Image(); im.src = url; await im.decode();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return im;
+  }
+}
+async function detectInImage(det, img){
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  for (const max of [1600, 3000]){
+    const s = Math.min(1, max / Math.max(W, H));
+    const c = document.createElement('canvas');
+    c.width = Math.round(W * s); c.height = Math.round(H * s);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const codes = await det.detect(c);
+    if (codes.length){
+      const cx = c.width / 2, cy = c.height / 2;
+      codes.sort((a,b) => dist(a.boundingBox, cx, cy) - dist(b.boundingBox, cx, cy));
+      const id = cleanId(codes[0].rawValue);
+      if (id) return id;
+    }
+    if (s === 1) break;
+  }
+  return null;
+}
+ui.photoInput.onchange = async () => {
+  const file = ui.photoInput.files?.[0];
+  ui.photoInput.value = '';
+  if (!file) return;
+  if (scanning) stopScan();
+  toast('Reading photo…');
+  try{
+    const [det, img] = await Promise.all([getDetector(), loadImage(file)]);
+    const id = await detectInImage(det, img);
+    if (!id){ toast('No barcode found. Get closer, keep it flat and sharp.'); return; }
+    beep();
+    logSearch(id, 'photo');
+    openSearch(id);
+  }catch(e){ toast('Couldn’t read that photo'); }
+};
+
+function stopScan(){
+  scanning = false;
+  clearTimeout(loopTimer);
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; track = null; video.srcObject = null;
+  viewer.classList.remove('live','hit');
+  ui.scanBtn.disabled = false; ui.scanBtn.textContent = 'Scan'; ui.scanBtn.classList.add('primary');
+  ui.torchBtn.style.display = 'none'; ui.zoomRow.style.display = 'none';
+  setIdle(history.length ? 'Tap to scan next' : 'Tap to scan', 'Code 128 barcode → SLIBuy search');
+}
+function setIdle(title, sub){ ui.idleTitle.textContent = title; ui.idleSub.textContent = sub; }
+
+// Map the on-screen guide box to video pixel coordinates (video is object-fit: cover)
+function guideRect(){
+  const vw = video.videoWidth, vh = video.videoHeight;
+  const cw = viewer.clientWidth, ch = viewer.clientHeight;
+  const s = Math.max(cw / vw, ch / vh);
+  const ox = (vw * s - cw) / 2, oy = (vh * s - ch) / 2;
+  const gx = cw * 0.08, gy = ch * 0.30, gw = cw * 0.84, gh = ch * 0.40;
+  const x = Math.max(0, (gx + ox) / s), y = Math.max(0, (gy + oy) / s);
+  return { x, y, w: Math.min(vw - x, gw / s), h: Math.min(vh - y, gh / s) };
+}
+
+async function loop(det){
+  if (!scanning) return;
+  if (!busy && video.readyState >= 2 && video.videoWidth){
+    busy = true;
+    try{
+      const r = guideRect();
+      crop.width = Math.round(r.w); crop.height = Math.round(r.h);
+      cropCtx.drawImage(video, r.x, r.y, r.w, r.h, 0, 0, crop.width, crop.height);
+      const codes = await det.detect(crop);
+      if (scanning && codes.length){
+        const cx = crop.width / 2, cy = crop.height / 2;
+        codes.sort((a,b) => dist(a.boundingBox, cx, cy) - dist(b.boundingBox, cx, cy));
+        const id = cleanId(codes[0].rawValue);
+        if (id) onDetected(id);
+      }
+    }catch(e){ /* transient frame errors are fine */ }
+    busy = false;
+  }
+  if (scanning) loopTimer = setTimeout(() => loop(det), 90);
+}
+const dist = (b, cx, cy) => Math.hypot(b.x + b.width/2 - cx, b.y + b.height/2 - cy);
+
+function onDetected(id){
+  const now = Date.now();
+  if (prefs.mode === 'batch'){
+    if (id === lastHit.id && now - lastHit.t < BATCH_REPEAT_MS){ lastHit.t = now; return; }
+    lastHit = { id, t: now };
+    beep(); flash();
+    logSearch(id, 'scan');
+    toast(`Logged ${id}`);
+    return;
+  }
+  // Scan & open: one code per scan, then stop
+  beep(); flash();
+  stopScan();
+  logSearch(id, 'scan');
+  openSearch(id);
+}
+function flash(){ viewer.classList.add('hit'); setTimeout(()=>viewer.classList.remove('hit'), 350); }
+
+function setupTrackControls(){
+  let caps = {};
+  try{ caps = track.getCapabilities?.() || {}; }catch{}
+  // Torch
+  if (caps.torch){
+    let on = false;
+    ui.torchBtn.style.display = '';
+    ui.torchBtn.onclick = async () => { on = !on; try{ await track.applyConstraints({ advanced:[{ torch:on }] }); ui.torchBtn.style.background = on ? '#3b3420' : ''; }catch{ on = !on; } };
+  }
+  // Zoom
+  if (caps.zoom && caps.zoom.max > caps.zoom.min){
+    const z = ui.zoom, st = track.getSettings?.() || {};
+    z.min = caps.zoom.min; z.max = Math.min(caps.zoom.max, 8); z.step = caps.zoom.step || 0.1;
+    z.value = st.zoom || caps.zoom.min;
+    ui.zoomVal.textContent = `${(+z.value).toFixed(1)}×`;
+    ui.zoomRow.style.display = 'flex';
+    z.oninput = () => { ui.zoomVal.textContent = `${(+z.value).toFixed(1)}×`; track.applyConstraints({ advanced:[{ zoom:+z.value }] }).catch(()=>{}); };
+  }
+}
+
+async function listCameras(){
+  try{
+    const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+    if (cams.length < 2){ ui.camSel.style.display = 'none'; return; }
+    const current = track?.getSettings?.().deviceId || prefs.deviceId;
+    ui.camSel.innerHTML = cams.map((c,i) =>
+      `<option value="${c.deviceId}" ${c.deviceId === current ? 'selected' : ''}>${escapeHtml(c.label || `Camera ${i+1}`)}</option>`).join('');
+    ui.camSel.style.display = '';
+  }catch{}
+}
+ui.camSel.onchange = async () => { prefs.deviceId = ui.camSel.value; savePrefs(); if (scanning){ stopScan(); await startScan(); } };
+
+/* ===== Mode ===== */
+function setMode(m){
+  prefs.mode = m; savePrefs();
+  ui.modeOpen.classList.toggle('on', m === 'open');
+  ui.modeBatch.classList.toggle('on', m === 'batch');
+  ui.modeHint.textContent = m === 'open'
+    ? 'Each scan is logged and the search opens in a new tab.'
+    : 'Camera stays on and logs every new barcode. Open any of them from History later.';
+}
+ui.modeOpen.onclick = () => setMode('open');
+ui.modeBatch.onclick = () => setMode('batch');
+setMode(prefs.mode);
+
+/* ===== Buttons ===== */
+ui.scanBtn.onclick = () => scanning ? stopScan() : startScan();
+$('idle').onclick = () => startScan();
+ui.copyBtn.onclick = async () => {
+  const id = ui.resultId.textContent;
+  try{ await navigator.clipboard.writeText(id); toast('Copied'); }catch{ toast(id); }
+};
+ui.manualForm.onsubmit = e => {
+  e.preventDefault();
+  const id = cleanId(ui.manualInput.value);
+  if (!id) return;
+  logSearch(id, 'manual');
+  ui.manualInput.value = ''; ui.manualInput.blur();
+  openSearch(id);
+};
+// Free the camera when the tab is in the background (e.g. after opening the search tab)
+document.addEventListener('visibilitychange', () => { if (document.hidden && scanning) stopScan(); });
+
+/* ===== History UI ===== */
+let shown = PAGE_SIZE;
+const escapeHtml = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function renderHistory(reset){
+  if (reset) shown = PAGE_SIZE;
+  const q = ui.filter.value.trim();
+  const n = history.length;
+  ui.countTop.textContent = `${n.toLocaleString()} scan${n === 1 ? '' : 's'}`;
+  ui.histTitle.textContent = n ? `History (${n.toLocaleString()})` : 'History';
+  const rows = [];
+  for (let i = n - 1; i >= 0 && rows.length < shown + 1; i--){
+    const h = history[i];
+    if (q && !h.id.includes(q)) continue;
+    rows.push(i);
+  }
+  const more = rows.length > shown;
+  if (more) rows.pop();
+  ui.hist.innerHTML = rows.map(i => {
+    const h = history[i];
+    return `<li><a class="id" href="${escapeHtml(SEARCH_URL(h.id))}" target="_blank" rel="noopener">${escapeHtml(h.id)}</a>
+      <span class="when">${shortWhen(h.ts)}<span class="src">${SRC_LABEL[h.src] || 'typed'}</span></span>
+      <button class="del" data-i="${i}" aria-label="Delete">×</button></li>`;
+  }).join('');
+  ui.empty.style.display = rows.length ? 'none' : '';
+  ui.empty.textContent = n ? 'No matches.' : 'No scans yet.';
+  ui.moreBtn.style.display = more ? '' : 'none';
+  ui.exportBtn.disabled = ui.clearBtn.disabled = !n;
+}
+ui.hist.onclick = e => {
+  const b = e.target.closest('.del'); if (!b) return;
+  const i = +b.dataset.i;
+  if (!history[i]) return;
+  history.splice(i, 1); saveHistory(); renderHistory(false);
+};
+ui.moreBtn.onclick = () => { shown += PAGE_SIZE; renderHistory(false); };
+ui.filter.oninput = () => renderHistory(true);
+ui.clearBtn.onclick = () => {
+  if (!history.length) return;
+  if (!confirm(`Delete all ${history.length} entries? Export first if you need them.`)) return;
+  history = []; saveHistory(); renderHistory(true);
+  ui.resultCard.style.display = 'none';
+};
+
+/* ===== CSV export ===== */
+function csvCell(v){ v = String(v); return /[",\r\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v; }
+function buildCSV(){
+  const lines = [['Auction ID','Search URL','Searched (local)','Searched (UTC ISO)','Method'].join(',')];
+  for (const h of history){
+    const d = new Date(h.ts);
+    lines.push([h.id, SEARCH_URL(h.id), localStamp(d), d.toISOString(), h.src || 'manual'].map(csvCell).join(','));
+  }
+  return '﻿' + lines.join('\r\n') + '\r\n';
+}
+ui.exportBtn.onclick = async () => {
+  if (!history.length) return;
+  const name = `auction-history-${localStamp(new Date()).replace(/[: ]/g,'-').slice(0,16)}.csv`;
+  const blob = new Blob([buildCSV()], { type:'text/csv;charset=utf-8' });
+  // Prefer the share sheet on phones (Save to Files / Drive / email); fall back to a download
+  try{
+    const file = new File([blob], name, { type:'text/csv' });
+    if (navigator.canShare?.({ files:[file] }) && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
+      await navigator.share({ files:[file], title: name });
+      return;
+    }
+  }catch(e){ if (e?.name === 'AbortError') return; }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+};
+
+renderHistory(true);
+if (history.length){ const last = history[history.length-1]; showResult(last, history.slice(0,-1).filter(h => h.id === last.id).length); }
+stopScan(); // sets idle text
+ui.helpRetry.onclick = () => { hideCamHelp(); startScan(); };
+// Pre-check: explain up front if this view can never get the camera, or if it's already denied
+(async () => {
+  const env = envInfo();
+  if (!window.isSecureContext || env.framed || env.policyBlocked || env.webview || env.noApi) showCamHelp(null);
+  else if (await cameraPermState() === 'denied') showCamHelp({ name:'NotAllowedError' });
+})();
+</script>
+</body>
+</html>
