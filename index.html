@@ -103,6 +103,56 @@
   .empty{color:var(--muted);font-size:14px;padding:6px 2px}
   .more{margin-top:8px}
   .foot{font-size:12px;color:var(--muted);margin-top:14px;text-align:center}
+
+  /* Price lookup */
+  .price{margin:4px 0 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);padding:12px;display:none}
+  .price.show{display:block}
+  .price .top{display:flex;gap:12px;align-items:flex-start}
+  .price img{width:72px;height:72px;object-fit:contain;background:#fff;border-radius:8px;flex:none}
+  .price .ptitle{font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .price .cond{font-size:12px;color:var(--muted);margin-top:3px}
+  .price .amount{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:10px}
+  .price .amount b{font-size:30px;font-weight:800;letter-spacing:-.5px}
+  .price .amount span{font-size:13px;color:var(--muted)}
+  .price .sub{font-size:13px;color:var(--muted);margin-top:4px}
+  .price .sub strong{color:var(--text);font-weight:600}
+  .price .note{font-size:12px;color:var(--warn);margin-top:8px}
+  .price .checked{font-size:11px;color:var(--muted);margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .price .checked button{padding:5px 10px;font-size:12px}
+  .price.loading .amount b,.price.loading .ptitle{color:var(--muted)}
+  .spin{width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--accent);border-radius:50%;display:inline-block;animation:spin .8s linear infinite;vertical-align:-2px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .chip{display:inline-block;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border-radius:999px;border:1px solid transparent;white-space:nowrap}
+  .chip.live{background:#0f2e1b;color:#4ade80;border-color:#1f5134}
+  .chip.sold{background:#1e2a4a;color:#93c5fd;border-color:#2d4174}
+  .chip.nobids{background:#262a33;color:var(--muted);border-color:var(--line)}
+  .chip.last{background:#2e2410;color:#fbbf24;border-color:#5c4513}
+  .chip.none{background:#2e1416;color:#fca5a5;border-color:#5b2328}
+  .chip.wait{background:var(--panel);color:var(--muted);border-color:var(--line)}
+
+  /* Settings */
+  details.settings{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);margin-top:12px}
+  details.settings summary{cursor:pointer;padding:12px 14px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:600;list-style:none;display:flex;justify-content:space-between}
+  details.settings summary::-webkit-details-marker{display:none}
+  details.settings summary::after{content:"▾";font-size:14px}
+  details.settings[open] summary::after{content:"▴"}
+  .settings .body{padding:0 14px 14px}
+  .check{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:14px;cursor:pointer}
+  .check input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--accent)}
+  .check small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+  .settings label.lbl{display:block;font-size:12px;color:var(--muted);margin:12px 0 6px}
+  .settings .row input{font-size:13px;font-family:var(--mono)}
+  .apistatus{font-size:12px;margin-top:6px;color:var(--muted)}
+  .apistatus.ok{color:var(--accent)} .apistatus.bad{color:var(--danger)}
+
+  /* History prices */
+  ul.hist .main{flex:1;min-width:0}
+  ul.hist .main a.id{display:inline}
+  ul.hist .ttl{display:block;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  ul.hist .pchip{font-size:13px;font-weight:700;white-space:nowrap;text-align:right}
+  ul.hist .pchip small{display:block;font-size:10px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+  ul.hist .pchip.live small{color:#4ade80} ul.hist .pchip.sold small{color:#93c5fd}
+  ul.hist .pchip.nobids,ul.hist .pchip.wait{color:var(--muted)} ul.hist .pchip.last small{color:#fbbf24} ul.hist .pchip.none{color:#fca5a5}
 </style>
 </head>
 <body>
@@ -143,17 +193,18 @@
   </div>
 
   <div class="seg" role="tablist" aria-label="Mode">
-    <button id="modeOpen" class="on">Scan &amp; open tab</button>
-    <button id="modeBatch">Batch (log only)</button>
+    <button id="modeOpen" class="on">One at a time</button>
+    <button id="modeBatch">Batch (keep scanning)</button>
   </div>
-  <p class="hint" id="modeHint">Each scan is logged and the search opens in a new tab.</p>
+  <p class="hint" id="modeHint"></p>
 
   <section class="card" id="resultCard" style="display:none">
     <h2>Last scan</h2>
     <div class="result-id" id="resultId"></div>
     <div class="result-meta" id="resultMeta"></div>
+    <div class="price" id="priceBox" aria-live="polite"></div>
     <div class="row">
-      <a class="btn primary big" id="openBtn" target="_blank" rel="noopener" style="flex:1">Open search ↗</a>
+      <a class="btn primary big" id="openBtn" target="_blank" rel="noopener" style="flex:1">Open on sliBuy ↗</a>
       <button id="copyBtn" title="Copy ID">Copy</button>
     </div>
     <div class="notice" id="popupNotice">Your browser blocked the automatic tab. Tap <b>Open search</b>, or allow pop-ups for this site so it opens on its own next time.</div>
@@ -163,7 +214,7 @@
     <h2>Type an Auction ID</h2>
     <form class="row" id="manualForm" autocomplete="off">
       <input id="manualInput" inputmode="numeric" enterkeyhint="search" placeholder="e.g. 6059945" aria-label="Auction ID">
-      <button class="primary" type="submit">Search</button>
+      <button class="primary" type="submit">Look up</button>
     </form>
   </section>
 
@@ -171,6 +222,7 @@
     <div class="histhead">
       <h2 id="histTitle">History</h2>
       <div class="actions">
+        <button id="pricesBtn" title="Look up prices for scans that don't have one yet">Get prices</button>
         <button id="exportBtn">Export CSV</button>
         <button id="clearBtn" class="danger">Clear</button>
       </div>
@@ -181,7 +233,15 @@
     <button class="block more" id="moreBtn" style="display:none">Show more</button>
   </section>
 
-  <p class="foot">History is saved in this browser only. Export to keep a copy.</p>
+  <details class="settings" id="settings">
+    <summary>Settings</summary>
+    <div class="body">
+      <label class="check"><input type="checkbox" id="optOpen"><span>Open sliBuy in a new tab after each scan<small>Off: the scan is logged and its price shows here. Tap <b>Open on sliBuy</b> when you want the page.</small></span></label>
+      <label class="check"><input type="checkbox" id="optPrice"><span>Look up the price after each scan<small>Shows the current bid, or the sold price once the auction has ended.</small></span></label>
+    </div>
+  </details>
+
+  <p class="foot">History and settings are saved in this browser only. Export to keep a copy.</p>
 </div>
 
 <script type="module">
@@ -193,6 +253,9 @@ const PREFS_KEY = 'auctionScanPrefs.v1';
 const POLYFILL = 'https://cdn.jsdelivr.net/npm/barcode-detector@3.2.5/dist/es/ponyfill.js';
 const PAGE_SIZE = 200;
 const BATCH_REPEAT_MS = 4000; // ignore the same ID re-read within this window in batch mode
+// Price lookups go to the serverless function deployed with this page on Vercel (api/price.js).
+const PRICE_API = '/api/price';
+const LIVE_PRICE_MAX_AGE_MS = 10 * 60 * 1000; // re-check live bids older than this on "Get prices"
 
 /* ===== DOM ===== */
 const $ = id => document.getElementById(id);
@@ -208,12 +271,15 @@ const ui = {
   manualForm: $('manualForm'), manualInput: $('manualInput'),
   hist: $('hist'), empty: $('empty'), moreBtn: $('moreBtn'), filter: $('filter'),
   histTitle: $('histTitle'), countTop: $('countTop'), exportBtn: $('exportBtn'), clearBtn: $('clearBtn'),
+  priceBox: $('priceBox'), pricesBtn: $('pricesBtn'), settings: $('settings'),
+  optOpen: $('optOpen'), optPrice: $('optPrice'),
 };
 
 /* ===== Storage ===== */
 function loadJSON(key, fallback){ try{ const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; }catch{ return fallback; } }
 let history = loadJSON(STORE_KEY, []);          // [{id, ts, src}] oldest → newest
-let prefs = Object.assign({ mode:'open', deviceId:'' }, loadJSON(PREFS_KEY, {}));
+let prefs = Object.assign({ mode:'open', deviceId:'', autoOpen:false, autoPrice:true }, loadJSON(PREFS_KEY, {}));
+const priceApi = () => PRICE_API;
 const savePrefs = () => { try{ localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); }catch{} };
 function saveHistory(){
   try{ localStorage.setItem(STORE_KEY, JSON.stringify(history)); return true; }
@@ -247,21 +313,30 @@ function beep(){
 /* ===== Logging + opening ===== */
 function logSearch(id, src){
   const prior = history.reduce((n, h) => n + (h.id === id), 0);
+  // Re-use a price we already have for this ID (fresh enough) instead of looking it up again
+  const known = [...history].reverse().find(h => h.id === id && h.p)?.p;
   const entry = { id, ts: Date.now(), src };
+  if (known) entry.p = known;
   history.push(entry);
   saveHistory();
   renderHistory(true);
   showResult(entry, prior);
+  if (prefs.autoPrice && priceApi() && (!known || isStale(known))) lookupPrice(id).catch(()=>{});
   return entry;
 }
+let shownId = null;
 function showResult(entry, prior){
+  shownId = entry.id;
   ui.resultCard.style.display = '';
   ui.resultId.textContent = entry.id;
   ui.openBtn.href = SEARCH_URL(entry.id);
   ui.resultMeta.innerHTML = `${SRC_VERB[entry.src] || 'Entered'} ${new Date(entry.ts).toLocaleString()}` +
     (prior ? ` · <span class="dup">seen ${prior}× before</span>` : '');
   ui.popupNotice.classList.remove('show');
+  renderPriceBox();
 }
+// Open the sliBuy search in a new tab only when the Settings checkbox is on.
+function maybeOpen(id){ if (prefs.autoOpen) openSearch(id); }
 function openSearch(id){
   const w = window.open(SEARCH_URL(id), '_blank');
   if (w) { try{ w.opener = null; }catch{} return true; }
@@ -437,7 +512,7 @@ ui.photoInput.onchange = async () => {
     if (!id){ toast('No barcode found. Get closer, keep it flat and sharp.'); return; }
     beep();
     logSearch(id, 'photo');
-    openSearch(id);
+    maybeOpen(id);
   }catch(e){ toast('Couldn’t read that photo'); }
 };
 
@@ -496,11 +571,11 @@ function onDetected(id){
     toast(`Logged ${id}`);
     return;
   }
-  // Scan & open: one code per scan, then stop
+  // One at a time: one code per scan, then stop
   beep(); flash();
   stopScan();
   logSearch(id, 'scan');
-  openSearch(id);
+  maybeOpen(id);
 }
 function flash(){ viewer.classList.add('hit'); setTimeout(()=>viewer.classList.remove('hit'), 350); }
 
@@ -541,9 +616,10 @@ function setMode(m){
   prefs.mode = m; savePrefs();
   ui.modeOpen.classList.toggle('on', m === 'open');
   ui.modeBatch.classList.toggle('on', m === 'batch');
+  const price = prefs.autoPrice && priceApi() ? ' and its price is looked up' : '';
   ui.modeHint.textContent = m === 'open'
-    ? 'Each scan is logged and the search opens in a new tab.'
-    : 'Camera stays on and logs every new barcode. Open any of them from History later.';
+    ? `Scans one barcode, then stops. It's logged${price}${prefs.autoOpen ? ', and sliBuy opens in a new tab' : ''}.`
+    : `Camera stays on and logs every new barcode${price}. Tap Get prices or open any of them from History later.`;
 }
 ui.modeOpen.onclick = () => setMode('open');
 ui.modeBatch.onclick = () => setMode('batch');
@@ -562,10 +638,139 @@ ui.manualForm.onsubmit = e => {
   if (!id) return;
   logSearch(id, 'manual');
   ui.manualInput.value = ''; ui.manualInput.blur();
-  openSearch(id);
+  maybeOpen(id);
 };
 // Free the camera when the tab is in the background (e.g. after opening the search tab)
 document.addEventListener('visibilitychange', () => { if (document.hidden && scanning) stopScan(); });
+
+/* ===== Price lookup (current bid, or sold price once ended) ===== */
+const STATUS = {
+  live:                { chip:'live',   word:'Live',          label:'Current bid' },
+  sold:                { chip:'sold',   word:'Sold',          label:'Sold price' },
+  'no-bids':           { chip:'nobids', word:'Ended · no bids', label:'Starting price (no bids)' },
+  'last-seen':         { chip:'last',   word:'Last seen',     label:'Last seen price' },
+  'ended-unconfirmed': { chip:'last',   word:'Ended',         label:'Last seen price (final not confirmed)' },
+  'not-found':         { chip:'none',   word:'Not found',     label:'' },
+};
+const money = n => n == null || isNaN(n) ? '—' : '$' + Number(n).toLocaleString(undefined, { minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2 });
+const priceLabel = p => p.status === 'live' && /start/i.test(p.priceLabel || '') ? 'Starting price' : STATUS[p.status]?.label || p.priceLabel || 'Price';
+const isStale = p => !p || p.error || (p.status === 'live' || p.status === 'last-seen') && Date.now() - Date.parse(p.checkedAt || 0) > LIVE_PRICE_MAX_AGE_MS;
+const pending = new Map();   // id -> promise (one request per ID at a time)
+let lastError = null;
+
+function compact(r){
+  // What we keep per scan (small: history lives in localStorage)
+  return { status:r.status, productId:r.productId || '', price:r.price ?? null, priceLabel:r.priceLabel || '', bids:r.bids ?? null, msrp:r.msrp ?? null,
+    title:r.title || '', condition:r.condition || '', image:r.image || '', end:r.end || null, note:r.note || '', checkedAt:r.checkedAt || new Date().toISOString() };
+}
+function applyPrice(id, p){
+  for (const h of history) if (h.id === id) h.p = p;
+  saveHistory(); renderHistory(false);
+  if (shownId === id) renderPriceBox();
+}
+async function lookupPrice(id, { fresh = false } = {}){
+  const api = priceApi();
+  if (!api) throw new Error('Add your price lookup link in Settings.');
+  if (pending.has(id)) return pending.get(id);
+  const job = (async () => {
+    if (shownId === id) renderPriceBox(true);
+    renderHistory(false);
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 45000);
+    try{
+      // Send the product ID we remembered so sold auctions are still found after sliBuy's search drops them
+      const pid = history.find(h => h.id === id && h.p?.productId)?.p.productId || '';
+      const url = `${api}?id=${encodeURIComponent(id)}${pid ? `&pid=${encodeURIComponent(pid)}` : ''}${fresh ? '&fresh=1' : ''}`;
+      const res = await fetch(url, { signal: ctrl.signal, redirect: 'follow' });
+      let data = null; try{ data = await res.json(); }catch{}
+      if (!data) throw new Error(res.status === 404 ? 'Price lookup isn’t set up: deploy this folder to Vercel so /api/price exists.' : `Price lookup returned HTTP ${res.status}`);
+      if (!data.ok) throw new Error(data.error || 'Lookup failed');
+      lastError = null;
+      applyPrice(id, compact(data));
+      return data;
+    }catch(e){
+      lastError = { id, message: e.name === 'AbortError' ? 'The price lookup took too long. Try again.' : (e.name === 'TypeError' ? 'Couldn’t reach the price lookup. Check your connection.' : e.message) };
+      if (shownId === id) renderPriceBox();
+      throw e;
+    }finally{ clearTimeout(timer); pending.delete(id); renderHistory(false); if (shownId === id) renderPriceBox(); }
+  })();
+  pending.set(id, job);
+  return job;
+}
+
+function renderPriceBox(loading){
+  const box = ui.priceBox, id = shownId;
+  if (!id){ box.className = 'price'; return; }
+  const p = [...history].reverse().find(h => h.id === id && h.p)?.p;
+  loading = loading || pending.has(id);
+  box.className = 'price show' + (loading ? ' loading' : '');
+  if (!p && loading){ box.innerHTML = `<div class="sub"><span class="spin"></span> Checking sliBuy for auction ${escapeHtml(id)}…</div>`; return; }
+  if (!p){
+    const err = lastError && lastError.id === id ? lastError.message : '';
+    box.innerHTML = `<div class="sub">${err ? `<span style="color:var(--danger)">${escapeHtml(err)}</span>` : 'Price not checked yet.'}</div>
+      <div class="checked"><span></span><button id="priceRetry">${err ? 'Try again' : 'Get price'}</button></div>`;
+    $('priceRetry').onclick = () => lookupPrice(id, { fresh:true }).catch(()=>{});
+    return;
+  }
+  const st = STATUS[p.status] || STATUS['last-seen'];
+  if (p.status === 'not-found'){
+    box.innerHTML = `<span class="chip none">Not found</span><div class="note">${escapeHtml(p.note || 'sliBuy didn’t return this auction.')}</div>
+      <div class="checked"><span>Checked ${shortWhen(Date.parse(p.checkedAt))}</span><button id="priceRetry">${loading ? '<span class="spin"></span>' : '↻ Check again'}</button></div>`;
+    $('priceRetry').onclick = () => lookupPrice(id, { fresh:true }).catch(()=>{});
+    return;
+  }
+  const end = p.end ? new Date(p.end) : null, ended = end && end <= new Date();
+  const pct = p.msrp > 0 && p.price != null ? Math.round(100 * p.price / p.msrp) : null;
+  const subs = [];
+  if (p.bids != null) subs.push(`<strong>${p.bids}</strong> bid${p.bids === 1 ? '' : 's'}`);
+  if (p.msrp) subs.push(`MSRP <strong>${money(p.msrp)}</strong>${pct != null ? ` (${pct}% of MSRP)` : ''}`);
+  const when = end ? (ended ? `Ended ${end.toLocaleString([], { weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit' })}`
+    : `Ends ${end.toLocaleString([], { weekday:'short', month:'short', day:'numeric', hour:'numeric', minute:'2-digit' })} · ${timeLeft(end)} left`) : '';
+  box.innerHTML = `<div class="top">${p.image ? `<img src="${escapeHtml(p.image)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+      <div style="min-width:0"><span class="chip ${st.chip}">${escapeHtml(st.word)}</span>
+      <div class="ptitle" style="margin-top:6px">${escapeHtml(p.title || 'Auction ' + id)}</div>${p.condition ? `<div class="cond">${escapeHtml(p.condition)}</div>` : ''}</div></div>
+    <div class="amount"><b>${money(p.price)}</b><span>${escapeHtml(priceLabel(p))}</span></div>
+    ${subs.length ? `<div class="sub">${subs.join(' · ')}</div>` : ''}${when ? `<div class="sub">${escapeHtml(when)}</div>` : ''}
+    ${p.note ? `<div class="note">${escapeHtml(p.note)}</div>` : ''}
+    ${p.status === 'sold' ? '<div class="sub" style="font-size:11px">Winning bid. Buyer fees and tax aren’t included.</div>' : ''}
+    <div class="checked"><span>Checked ${shortWhen(Date.parse(p.checkedAt))}</span><button id="priceRetry">${loading ? '<span class="spin"></span> Checking…' : '↻ Refresh price'}</button></div>`;
+  $('priceRetry').onclick = () => lookupPrice(id, { fresh:true }).catch(()=>{});
+}
+function timeLeft(end){
+  const m = Math.max(0, Math.round((end - Date.now()) / 60000)), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m % 60}m` : `${m}m`;
+}
+function histPrice(h){
+  if (pending.has(h.id)) return '<span class="pchip wait"><span class="spin"></span></span>';
+  const p = h.p; if (!p) return '';
+  const st = STATUS[p.status] || STATUS['last-seen'];
+  if (p.status === 'not-found') return '<span class="pchip none"><small>Not found</small></span>';
+  return `<span class="pchip ${st.chip}">${money(p.price)}<small>${escapeHtml(p.status === 'no-bids' ? 'No bids' : st.word)}</small></span>`;
+}
+
+/* Get prices: look up every scan without a price (and live bids older than 10 min), one at a time */
+const bulk = { running:false, stop:false };
+ui.pricesBtn.onclick = async () => {
+  if (bulk.running){ bulk.stop = true; ui.pricesBtn.textContent = 'Stopping…'; return; }
+  const ids = [...new Set([...history].reverse().filter(h => isStale(h.p)).map(h => h.id))];
+  if (!ids.length){ toast('All prices are up to date'); return; }
+  bulk.running = true; bulk.stop = false; let done = 0, failed = 0;
+  for (const id of ids){
+    if (bulk.stop) break;
+    ui.pricesBtn.textContent = `Stop (${done}/${ids.length})`;
+    try{ await lookupPrice(id); }catch{ failed++; if (failed >= 3 && failed === done + 1) break; }
+    done++;
+  }
+  bulk.running = false; ui.pricesBtn.textContent = 'Get prices'; renderHistory(false);
+  toast(bulk.stop ? `Stopped after ${done}` : failed ? `${done - failed} prices updated, ${failed} failed` : `${done} price${done === 1 ? '' : 's'} updated`);
+};
+
+/* Settings */
+function syncSettings(){
+  ui.optOpen.checked = !!prefs.autoOpen;
+  ui.optPrice.checked = !!prefs.autoPrice;
+}
+ui.optOpen.onchange = () => { prefs.autoOpen = ui.optOpen.checked; savePrefs(); setMode(prefs.mode); };
+ui.optPrice.onchange = () => { prefs.autoPrice = ui.optPrice.checked; savePrefs(); setMode(prefs.mode); };
 
 /* ===== History UI ===== */
 let shown = PAGE_SIZE;
@@ -586,7 +791,8 @@ function renderHistory(reset){
   if (more) rows.pop();
   ui.hist.innerHTML = rows.map(i => {
     const h = history[i];
-    return `<li><a class="id" href="${escapeHtml(SEARCH_URL(h.id))}" target="_blank" rel="noopener">${escapeHtml(h.id)}</a>
+    return `<li><span class="main"><a class="id" href="${escapeHtml(SEARCH_URL(h.id))}" target="_blank" rel="noopener">${escapeHtml(h.id)}</a>${h.p?.title ? `<span class="ttl">${escapeHtml(h.p.title)}</span>` : ''}</span>
+      ${histPrice(h)}
       <span class="when">${shortWhen(h.ts)}<span class="src">${SRC_LABEL[h.src] || 'typed'}</span></span>
       <button class="del" data-i="${i}" aria-label="Delete">×</button></li>`;
   }).join('');
@@ -594,6 +800,7 @@ function renderHistory(reset){
   ui.empty.textContent = n ? 'No matches.' : 'No scans yet.';
   ui.moreBtn.style.display = more ? '' : 'none';
   ui.exportBtn.disabled = ui.clearBtn.disabled = !n;
+  if (!bulk.running) ui.pricesBtn.disabled = !n || !priceApi();
 }
 ui.hist.onclick = e => {
   const b = e.target.closest('.del'); if (!b) return;
@@ -613,10 +820,14 @@ ui.clearBtn.onclick = () => {
 /* ===== CSV export ===== */
 function csvCell(v){ v = String(v); return /[",\r\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v; }
 function buildCSV(){
-  const lines = [['Auction ID','Search URL','Searched (local)','Searched (UTC ISO)','Method'].join(',')];
+  const lines = [['Auction ID','Search URL','Searched (local)','Searched (UTC ISO)','Method',
+    'Title','Price status','Price','Price label','Bids','MSRP','Ends / ended (local)','Price checked (local)'].join(',')];
   for (const h of history){
-    const d = new Date(h.ts);
-    lines.push([h.id, SEARCH_URL(h.id), localStamp(d), d.toISOString(), h.src || 'manual'].map(csvCell).join(','));
+    const d = new Date(h.ts), p = h.p || {};
+    lines.push([h.id, SEARCH_URL(h.id), localStamp(d), d.toISOString(), h.src || 'manual',
+      p.title || '', p.status ? STATUS[p.status]?.word || p.status : '', p.price ?? '', p.status ? priceLabel(p) : '',
+      p.bids ?? '', p.msrp ?? '', p.end ? localStamp(new Date(p.end)) : '', p.checkedAt ? localStamp(new Date(p.checkedAt)) : '']
+      .map(csvCell).join(','));
   }
   return '﻿' + lines.join('\r\n') + '\r\n';
 }
@@ -638,6 +849,8 @@ ui.exportBtn.onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 };
 
+syncSettings();
+setMode(prefs.mode);
 renderHistory(true);
 if (history.length){ const last = history[history.length-1]; showResult(last, history.slice(0,-1).filter(h => h.id === last.id).length); }
 stopScan(); // sets idle text
